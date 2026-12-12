@@ -108,7 +108,8 @@ class Constraint(u.Canonical):
 
         Examples
         --------
-        >>> x = cp.Variable(3)
+        >>> import cvxpy as cp
+        >>> x = cp.Variable(3, name="x")
         >>> # Using the method for chaining:
         >>> con = (x >= 0).set_label("non_negative")
         >>> # Using the property setter:
@@ -332,6 +333,12 @@ class Constraint(u.Canonical):
         if residual_arr.size == 0:
             return 0.0
         return float(np.linalg.norm(residual_arr.ravel(), ord=np.inf))
+
+    def complementarity_violation(self):
+        """Scalar violation of complementary slackness."""
+        raise NotImplementedError(
+            f"{type(self).__name__} does not implement complementarity checks."
+        )
 
     def is_dual_feasible(self, tolerance: float = 1e-8) -> bool:
         """Whether the dual variable satisfies the dual cone constraint.

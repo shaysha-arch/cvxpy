@@ -25,6 +25,7 @@ from cvxpy.expressions.expression import Expression
 from cvxpy.expressions.variable import Variable
 from cvxpy.problems.objective import Maximize, Minimize
 from cvxpy.problems.problem import Problem
+from cvxpy.utilities import scopes
 
 
 def partial_optimize(
@@ -92,8 +93,12 @@ def partial_optimize(
                     )
 
     # Replace the opt_vars in prob with new variables.
-    id_to_new_var = {id(var): Variable(var.shape,
-                                       **var.attributes) for var in opt_vars}
+    id_to_new_var = {}
+    for var in opt_vars:
+        new_var = Variable(var.shape, **var.attributes)
+        if var.label is not None:
+            new_var.set_label(var.label)
+        id_to_new_var[id(var)] = new_var
     new_obj = prob.objective.tree_copy(id_to_new_var)
     new_constrs = [con.tree_copy(id_to_new_var)
                    for con in prob.constraints]
@@ -132,14 +137,18 @@ class PartialProblem(Expression):
 
     def is_convex(self) -> bool:
         """Is the expression convex?
+
+        During DPP analysis the inner problem must also be DPP.
         """
-        return self.args[0].is_dcp() and \
+        return self.args[0].is_dcp(dpp=scopes.dpp_scope_active()) and \
             type(self.args[0].objective) == Minimize
 
     def is_concave(self) -> bool:
         """Is the expression concave?
+
+        During DPP analysis the inner problem must also be DPP.
         """
-        return self.args[0].is_dcp() and \
+        return self.args[0].is_dcp(dpp=scopes.dpp_scope_active()) and \
             type(self.args[0].objective) == Maximize
 
     def is_linearizable_convex(self) -> bool:
@@ -206,6 +215,12 @@ class PartialProblem(Expression):
         """Returns the string representation of the expression.
         """
         return f"PartialProblem({self.args[0]})"
+
+    def format_labeled(self) -> str:
+        """Format the partial problem with labels in its objective and constraints."""
+        if self._label is not None:
+            return self._label
+        return f"PartialProblem({self.args[0].format_labeled()})"
 
     def variables(self) -> list[Variable]:
         """Returns the variables in the problem.
